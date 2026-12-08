@@ -34,10 +34,7 @@ function ConnectWorkspace() {
   return (
     <div className="w-full max-w-5xl space-y-5 sm:space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div>
-          <h1 className="font-display text-4xl font-extrabold tracking-[-0.055em] sm:text-5xl">Get your API key</h1>
-          {gatewayEnabled && <p className="mt-2 text-sm text-muted">Local fixture requests incur no charges.</p>}
-        </div>
+        <h1 className="font-display text-4xl font-extrabold tracking-[-0.055em] sm:text-5xl">Get your API key</h1>
         {current && (accounts.length > 1 || projects.length > 1) && (
           <fieldset aria-label="API key scope" className="flex min-w-0 flex-wrap items-end gap-3" disabled={creatingKey}>
             {accounts.length > 1 && (
@@ -163,7 +160,6 @@ function ConnectFlow({ accountId, organization, busy, setBusy }: {
               agent ? (
                 <div className="space-y-4">
                   <p className="text-sm leading-6 text-muted">
-                    {gatewayEnabled ? "Use a coding agent running on this machine. " : ""}
                     Start the agent from a terminal where you’ve set the key, or use its secret manager.
                   </p>
                   <p className="text-sm">Need to set the key first?{" "}

@@ -128,6 +128,7 @@ test("an unverified ArtCraft user reaches onboarding and can start email verific
 
   await page.goto(returnTo);
   await expect(page.getByRole("heading", { name: "Get your API key" })).toBeVisible();
+  await expect(page.getByText(/fixture requests incur no charges/i)).toHaveCount(0);
   await expect(page.getByText(`Confirm ${email}.`)).toBeVisible();
   await page.getByRole("button", { name: "Verify with ArtCraft ID" }).click();
   await expect(page).toHaveURL(authorizationUrl + "&prompt=login");

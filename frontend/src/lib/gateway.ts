@@ -28,7 +28,7 @@ export async function gatewayResponse(path: string, init?: RequestInit, accepted
     response = await fetch(`${API_BASE_URL}${path}`, { credentials: "include", ...init });
   } catch (error) {
     if (init?.signal?.aborted) throw error;
-    throw new ApiError(0, "network", "The gateway is unreachable. Check that the local server is running.");
+    throw new ApiError(0, "network", "Couldn’t reach the gateway. Check your connection.");
   }
   if (response.status === 304 && new Headers(init?.headers).has("If-None-Match")) return response;
   if (acceptedStatuses.includes(response.status)) return response;
