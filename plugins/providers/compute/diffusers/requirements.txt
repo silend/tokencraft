@@ -1,4 +1,5 @@
-accelerate==1.12.0
-diffusers==0.37.1
+accelerate==1.15.0
+diffusers==0.38.0
+safetensors==0.8.0
 sentencepiece==0.2.1
-transformers==4.57.6
+transformers==5.10.0
