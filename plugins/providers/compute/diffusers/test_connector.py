@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 import unittest
+from unittest.mock import patch
 
 from connector import GenerationWorker, Handler, Server, Store
 from pipelines import Profile
@@ -78,7 +79,8 @@ class GenerationContractTest(unittest.TestCase):
                 state = Path(directory)
                 payload = {"prompt": "Synthetic workload", **fields}
                 submission = {"version": 1, "model": alias, "request_id": "req_first", "input": payload}
-                with start(state, engine) as port:
+                with patch("socket.getfqdn") as reverse_dns, start(state, engine) as port:
+                    reverse_dns.assert_not_called()
                     self.assertEqual(request(port, "/v1/jobs", submission=submission, authenticate=False)[0], 401)
                     invalid = dict(submission, input=dict(payload, aspect_ratio="3:2"))
                     self.assertEqual(request(port, "/v1/jobs", submission=invalid)[2]["outcome"], {"status": "rejected"})

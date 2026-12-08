@@ -12,6 +12,7 @@ import re
 import secrets
 import shutil
 import signal
+from socketserver import TCPServer
 import sqlite3
 import tempfile
 from threading import BoundedSemaphore, Event, Thread
@@ -121,6 +122,11 @@ class Server(ThreadingHTTPServer):
         self.authorization = ("Bearer " + token).encode("ascii")
         self.threads = BoundedSemaphore(16)
         super().__init__(address, handler or Handler)
+
+    def server_bind(self):
+        # Private listeners must be able to start without a reverse DNS resolver.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, client_address):
         if not self.threads.acquire(blocking=False):
