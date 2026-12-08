@@ -66,6 +66,23 @@ jobs:
             options+=(--console-dir frontend/dist)
           fi
           python3 scripts/native_package.py --output "$RUNNER_TEMP/native-packages" --source-revision "$GITHUB_SHA" --sdk-quickstarts "${options[@]}"
+      - name: Verify the packaged Diffusers image
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          package_check=$(mktemp -d)
+          trap 'rm -rf -- "$package_check"' EXIT
+          tar -xzf "$RUNNER_TEMP"/native-packages/tokencraft-*-linux-x86_64*.tar.gz -C "$package_check"
+          cd "$package_check"/tokencraft-*
+          docker build --file plugins/providers/compute/diffusers/Dockerfile --tag tokencraft-diffusers:package-check .
+          docker run --rm --network none --entrypoint python tokencraft-diffusers:package-check -m pip check
+          docker run --rm --network none tokencraft-diffusers:package-check --help >/dev/null
+          docker run --rm -i --network none --entrypoint python tokencraft-diffusers:package-check - <<'PY'
+          import torch
+          from diffusers import AutoencoderKLWan, WanPipeline, ZImagePipeline
+
+          assert torch.version.cuda, "The Diffusers image requires a CUDA-enabled PyTorch build."
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: tokencraft-native-${{ matrix.runner }}

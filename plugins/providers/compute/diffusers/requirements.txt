@@ -1,5 +1,7 @@
 accelerate==1.15.0
 diffusers==0.38.0
+# Keep the Click version supported by the pinned PyTorch image.
+huggingface-hub==1.16.0
 safetensors==0.8.0
 sentencepiece==0.2.1
 transformers==5.10.0

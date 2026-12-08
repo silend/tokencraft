@@ -1,8 +1,10 @@
 FROM pytorch/pytorch:2.10.0-cuda12.8-cudnn9-runtime@sha256:b85566342b86d13a67712e9315d40cdc2dad7f8d86df1aff3831f80835edbcca
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install --no-install-recommends -y ffmpeg python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m venv --system-site-packages /opt/tokencraft-venv
+ENV PATH="/opt/tokencraft-venv/bin:$PATH"
 WORKDIR /app
 COPY plugins/providers/compute/diffusers/requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
