@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, Bookmark, Link2, ChevronDown, ChevronLeft, ChevronRight, Clock, Columns3, List, Radio, RefreshCw, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { Badge, Button, buttonClass, Card, Checkbox } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/cn";
 import { historyKeyFilters } from "@/lib/keyAttribution";
 import { useOrg } from "@/lib/org";
 import { formatNanoUsd, formatProviderCharge, providerLabel, type HistoryFilters, type Trace } from "@/surfaces/comparison/api";
@@ -23,6 +24,9 @@ import { comparisonReceiptId, comparisonUrl } from "./requestComparisonData";
 import "./requests-workspace.css";
 
 const shortTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+const historyActionClass = "gap-1 px-2 font-sans text-xs font-semibold tracking-normal normal-case sm:gap-1.5 sm:px-2.5";
+const quickViewClass = cn(historyActionClass, "aria-pressed:bg-brand/10 aria-pressed:text-brand");
 
 const unavailable = <span className="text-muted"><span aria-hidden>—</span><span className="sr-only">Unavailable</span></span>;
 
@@ -268,31 +272,31 @@ export function RequestsWorkspace({
             {boundClient && <p className="break-all text-xs text-muted">Client <code>{boundClient}</code></p>}
             <div className="tc-requests-search">
               {lookup}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <Button ref={filterButton} type="button" size="sm" variant={panel === "filters" ? "secondary" : "outline"}
-                  className="h-10 rounded-lg" aria-controls={filtersId} aria-expanded={panel === "filters"}
+                  className={historyActionClass} aria-controls={filtersId} aria-expanded={panel === "filters"}
                   onClick={() => togglePanel("filters")}>
                   <SlidersHorizontal className="h-4 w-4" aria-hidden /> Filters
                   {chips.length > 0 && <span className="rounded bg-brand/10 px-1.5 text-xs text-brand">{chips.length}</span>}
-                  <ChevronDown className={`h-3.5 w-3.5 ${panel === "filters" ? "rotate-180" : ""}`} aria-hidden />
+                  <ChevronDown className={cn("size-3.5", panel === "filters" && "rotate-180")} aria-hidden />
                 </Button>
                 <Button type="button" size="sm" variant={panel === "chat" ? "secondary" : "outline"}
-                  className="h-10 rounded-lg text-brand" aria-controls={chatId} aria-expanded={panel === "chat"}
+                  className={cn(historyActionClass, "text-brand")} aria-controls={chatId} aria-expanded={panel === "chat"}
                   onClick={() => togglePanel("chat")}>
                   <Sparkles className="h-4 w-4" aria-hidden /> Ask AI
                 </Button>
                 {viewScope && <Button ref={viewsButton} type="button" size="sm" variant={panel === "views" ? "secondary" : "outline"}
-                  className="h-10 rounded-lg" aria-controls={viewsId} aria-expanded={panel === "views"}
+                  className={historyActionClass} aria-controls={viewsId} aria-expanded={panel === "views"}
                   onClick={() => togglePanel("views")}>
                   <Bookmark className="h-4 w-4" aria-hidden /> Saved views
                 </Button>}
                 {preferenceScope && !requestId && <Button type="button" size="sm" variant={comparing ? "secondary" : "outline"}
-                  className="h-10 rounded-lg" aria-expanded={comparing} aria-controls={comparisonId}
+                  className={historyActionClass} aria-expanded={comparing} aria-controls={comparisonId}
                   onClick={() => setComparison({ scope: preferenceScope, active: !comparing, selected: [] })}>
                   <ArrowLeftRight className="h-4 w-4" aria-hidden /> Compare receipts
                 </Button>}
                 <Button ref={columnsButton} type="button" size="sm" variant={panel === "columns" ? "secondary" : "outline"}
-                  className="tc-requests-wide h-10 rounded-lg" aria-controls={columnsId} aria-expanded={panel === "columns"}
+                  className={cn(historyActionClass, "tc-requests-wide")} aria-controls={columnsId} aria-expanded={panel === "columns"}
                   onClick={() => togglePanel("columns")}>
                   <Columns3 className="h-4 w-4" aria-hidden /> Columns
                 </Button>
@@ -367,23 +371,22 @@ export function RequestsWorkspace({
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick views">
               {quickViews.map(({ label, status, diagnostic }) => {
                 const selected = filters.status === status && filters.diagnostic === diagnostic;
-                return <button type="button" key={label} aria-pressed={selected} className="tc-request-quick-view"
-                  onClick={() => onApply({ ...filters, status, diagnostic })}>{label}</button>;
+                return <Button type="button" size="sm" variant="ghost" key={label} aria-pressed={selected} className={quickViewClass}
+                  onClick={() => onApply({ ...filters, status, diagnostic })}>{label}</Button>;
               })}
             </div>
             {chips.length > 0 && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Applied filters">
               {chips.map(({ label, keys }) => (
-                <button type="button" key={keys[0]} title={`Remove ${label}`} aria-label={`Remove ${label}`}
-                  className="tc-request-filter-chip" onClick={() => {
+                <Button type="button" size="sm" variant="outline" key={keys[0]} title={`Remove ${label}`} aria-label={`Remove ${label}`}
+                  className={cn(historyActionClass, "max-w-full")} onClick={() => {
                     const next = { ...filters };
                     keys.forEach((key) => delete next[key]);
                     onApply(next);
                   }}>
                   <span className="truncate">{label}</span><X className="h-3 w-3 shrink-0" aria-hidden />
-                </button>
+                </Button>
               ))}
-              <button type="button" className="px-1.5 py-1 text-xs text-muted hover:text-fg hover:underline"
-                onClick={() => onApply({})}>Clear all</button>
+              <Button type="button" size="sm" variant="ghost" className={historyActionClass} onClick={() => onApply({})}>Clear all</Button>
             </div>}
           </div>
           <div className="tc-requests-results" aria-busy={loading}>

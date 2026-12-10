@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useMatch } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { Button, Input } from "@/components/ui";
+import { Button, DialogTitle, Input, MenuItem, Modal } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { errorMessage, withProject, type ProjectScope } from "@/lib/gateway";
 import { useOrg } from "@/lib/org";
-import { WorkspaceHeader, sectionLinkClass, sectionNavClass } from "@/surfaces/dashboard/WorkspacePage";
+import { WorkspaceHeader, WorkspaceNavGroup, sectionLinkClass, sectionMenuItemClass, sectionNavClass } from "@/surfaces/dashboard/WorkspacePage";
 import { projectsApi, type Project } from "./api";
 import { ProjectStatus, useProject } from "./ProjectScope";
 import { ProjectGrants } from "./ProjectGrants";
@@ -42,13 +43,34 @@ export default function Projects() {
     ?? (hash === "#project-controls" ? "routing" : hash === "#project-providers" ? "providers" : "keys");
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4">
       <WorkspaceHeader title="Project settings"
+        navigation={canManage && project && scope && <ProjectSettingsNav view={view} projectId={project.id} />}
         actions={canManage && <CreateProject key={current.account_id} accountId={current.account_id} />} />
       {!project || !scope ? <ProjectStatus /> : !canManage ? (
         <p className="text-sm text-muted">Organization owners and admins can manage project settings.</p>
       ) : <ProjectSettings key={`${scope.account_id}:${project.id}`} project={project} scope={scope} view={view} />}
     </div>
+  );
+}
+
+function ProjectSettingsNav({ view, projectId }: { view: ProjectView; projectId: string }) {
+  const { withScope } = useOrg();
+  const pathFor = (path: string) => withProject(withScope(path), projectId);
+  const isPrimary = (id: ProjectView) => id === "keys" || id === "routing";
+  const secondary = sections.filter(({ id }) => !isPrimary(id));
+  return (
+    <nav aria-label="Project settings" className={sectionNavClass}>
+      {sections.map(({ id, path, label }) => <Link key={id} to={pathFor(path)}
+        aria-current={view === id ? "page" : undefined}
+        className={cn(sectionLinkClass, !isPrimary(id) && "hidden sm:inline-flex")}>{label}</Link>)}
+      <div className="sm:hidden">
+        <WorkspaceNavGroup label="More settings" current={secondary.find(({ id }) => id === view)?.label}>
+          {secondary.map(({ id, path, label }) => <MenuItem key={id} className={sectionMenuItemClass}
+            aria-current={id === view ? "page" : undefined} render={<Link to={pathFor(path)} />}>{label}</MenuItem>)}
+        </WorkspaceNavGroup>
+      </div>
+    </nav>
   );
 }
 
@@ -61,14 +83,10 @@ function ProjectSettings({ view, scope, project }: { view: ProjectView; scope: P
     setVisited((sections) => sections.has(view) ? sections : new Set([...sections, view]));
   }, [view]);
 
-  const panelClass = "min-w-0 scroll-mt-20 space-y-3 border border-border bg-surface p-4 sm:p-5";
+  const panelClass = "min-w-0 scroll-mt-20 space-y-3 border border-border bg-surface p-card";
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Project settings" className={sectionNavClass}>
-        {sections.map(({ id, path, label }) => <Link key={id} to={withProject(withScope(path), project.id)}
-          aria-current={view === id ? "page" : undefined} className={sectionLinkClass}>{label}</Link>)}
-      </nav>
       {(view === "keys" || visited.has("keys")) && (
         <section id="project-keys" hidden={view !== "keys"} aria-labelledby="project-keys-title" className={panelClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -90,6 +108,7 @@ function ProjectSettings({ view, scope, project }: { view: ProjectView; scope: P
         <section id="project-controls" hidden={view !== "routing"} aria-labelledby="project-controls-title" className={panelClass}>
           <h2 id="project-controls-title" className="font-display text-xl font-semibold">Routing and access</h2>
           <div className="space-y-2">
+            <h3 className="hud text-muted">Routing rules</h3>
             <ProjectDisclosure title="Routing policy" description="Provider allowlist, route preferences, and limits" defer>
               <ProjectRouting key={routingVersion} scope={scope} />
             </ProjectDisclosure>
@@ -99,6 +118,9 @@ function ProjectSettings({ view, scope, project }: { view: ProjectView; scope: P
             <ProjectDisclosure title="Promote routing preferences" description="Review changes from another project" defer>
               <ProjectPolicyPromotion scope={scope} targetName={project.name} onApplied={() => setRoutingVersion((value) => value + 1)} />
             </ProjectDisclosure>
+          </div>
+          <div className="space-y-2">
+            <h3 className="hud text-muted">Budgets, access and delivery</h3>
             <ProjectDisclosure title="Per-client spending" description="Estimate caps by client and budget window" defer
               help={<PolicyInfo title="per-client spending" topic="policy-spending-capacity">
                 A matching client budget applies in addition to the project and organization monthly budgets.
@@ -135,8 +157,7 @@ function ProjectSettings({ view, scope, project }: { view: ProjectView; scope: P
 
 function CreateProject({ accountId }: { accountId: string }) {
   const { select, reload } = useProject();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -154,7 +175,7 @@ function CreateProject({ accountId }: { accountId: string }) {
     try {
       const project = await projectsApi.create(accountId, name.trim());
       if (!mounted.current) return;
-      dialog.current?.close();
+      close();
       reload();
       select(project.id);
     } catch (error) {
@@ -164,29 +185,32 @@ function CreateProject({ accountId }: { accountId: string }) {
     }
   }
 
+  function close() {
+    setOpen(false);
+    setName("");
+    setError("");
+  }
+
   return (
     <>
-      <Button type="button" variant="outline" aria-haspopup="dialog" aria-label="New project"
-        className="shrink-0 rounded-md px-3" onClick={() => dialog.current?.showModal()}>
-        <Plus className="h-4 w-4 text-brand" aria-hidden />
+      <Button type="button" variant="primary" aria-haspopup="dialog" aria-label="New project"
+        className="shrink-0" onClick={() => setOpen(true)}>
+        <Plus className="size-4" aria-hidden />
         New project
       </Button>
-      <dialog ref={dialog} aria-labelledby={titleId}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-xl border border-border bg-surface p-5 text-fg shadow-xl backdrop:bg-black/60 sm:p-6"
-        onCancel={(event) => { if (saving) event.preventDefault(); }}
-        onClose={() => { setName(""); setError(""); }}>
-        <h2 id={titleId} className="font-display text-xl font-semibold">Create project</h2>
+      <Modal open={open} onClose={() => { if (!saving) close(); }}>
+        <DialogTitle className="font-display text-xl font-semibold">Create project</DialogTitle>
         <form className="mt-4 space-y-4" onSubmit={create}>
           <label className="block space-y-1.5 text-sm font-medium">Project name
             <Input value={name} maxLength={80} required disabled={saving} onChange={(event) => setName(event.target.value)} placeholder="e.g. Studio video" />
           </label>
           {error && <p className="text-sm text-rose-600 dark:text-rose-300" role="alert">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" className="rounded-md" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</Button>
-            <Button type="submit" className="rounded-md" disabled={saving || !name.trim()}>{saving ? "Creating…" : "Create project"}</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={close}>Cancel</Button>
+            <Button type="submit" disabled={saving || !name.trim()}>{saving ? "Creating…" : "Create project"}</Button>
           </div>
         </form>
-      </dialog>
+      </Modal>
     </>
   );
 }

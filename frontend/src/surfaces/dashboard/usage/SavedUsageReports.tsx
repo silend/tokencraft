@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Bookmark } from "lucide-react";
 import { Button, Card, Input, Select, buttonClass } from "@/components/ui";
@@ -13,8 +13,9 @@ type Mutation =
   | { type: "save"; id: string; body: SaveReport }
   | { type: "remove"; id: string; revision: number };
 
-export function SavedUsageReports({ scope, bound, draft, onApply }: {
+export function SavedUsageReports({ scope, bound, draft, onApply, actions }: {
   scope: ProjectScope; bound: boolean; draft: ReportSpec; onApply: (spec: ReportSpec) => void;
+  actions?: ReactNode;
 }) {
   const reportScope = useMemo(() => ({ account_id: scope.account_id, project_id: scope.project_id }), [scope.account_id, scope.project_id]);
   const [params, setParams] = useSearchParams();
@@ -164,15 +165,18 @@ export function SavedUsageReports({ scope, bound, draft, onApply }: {
   }
 
   return <div className="space-y-3">
-    <Button type="button" variant="outline" size="sm" aria-expanded={visible} aria-controls={visible ? panelId : undefined}
-      disabled={saving || Boolean(pending)} onClick={() => {
-        if (selectedId) {
-          setParams(search(null), { replace: true });
-          setExpanded(false);
-        } else setExpanded(!expanded);
-      }}>
-      <Bookmark className="h-4 w-4" aria-hidden /> Saved reports
-    </Button>
+    <div className="flex flex-wrap items-center gap-2 [&>a]:tracking-normal [&>a]:normal-case [&>a]:font-sans [&>button]:tracking-normal [&>button]:normal-case [&>button]:font-sans">
+      <Button type="button" variant="outline" size="sm" aria-expanded={visible} aria-controls={visible ? panelId : undefined}
+        disabled={saving || Boolean(pending)} onClick={() => {
+          if (selectedId) {
+            setParams(search(null), { replace: true });
+            setExpanded(false);
+          } else setExpanded(!expanded);
+        }}>
+        <Bookmark className="size-3.5" aria-hidden /> Saved reports
+      </Button>
+      {actions}
+    </div>
     {visible && <section id={panelId} aria-label="Saved Usage reports"><Card className="space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold">Saved reports</h2>

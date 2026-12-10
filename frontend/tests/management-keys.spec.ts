@@ -65,7 +65,11 @@ test("issues exact scoped management permissions and revokes with a confirmation
   });
 
   await page.goto(url(project));
-  await expect(page.getByRole("link", { name: "Management keys", exact: true })).toHaveAttribute("aria-current", "page");
+  const navigation = page.getByRole("button", { name: "More settings: Management keys", exact: true });
+  await expect(navigation).toHaveAttribute("aria-current", "true");
+  await navigation.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Management keys", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "New management key" }).click();
   await page.getByRole("textbox", { name: "Key name" }).fill("Deploy automation");
   await page.getByRole("textbox", { name: "Client reference (optional)" }).fill("studio:delivery");

@@ -78,6 +78,7 @@ export function useConsumerProviders(scope?: ConnectionScope) {
     return () => controller.abort();
   }, [account, project, key]);
   return {
+    loading: Boolean(account && result?.key !== key),
     connections: result?.key === key ? result.connections ?? emptyConnections : emptyConnections,
     error: result?.key === key ? result.error : undefined,
     reload: () => setRevision((previous) => previous + 1),

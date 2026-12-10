@@ -84,7 +84,8 @@ test("Playground compares scoped model outputs and recovers the original throttl
   const prompt = "Use the same synthetic prompt for every model.";
   await page.goto(path);
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Separate single-run draft.");
-  await page.getByRole("button", { name: "Compare models", exact: true }).click();
+  await page.getByRole("button", { name: "Compare & evaluate", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Compare models", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Compare chat models" })).toBeVisible();
   await page.getByRole("textbox", { name: "Shared prompt" }).fill(prompt);
   await page.getByRole("spinbutton", { name: "Output tokens per model" }).fill("150");
@@ -121,7 +122,8 @@ test("Playground compares scoped model outputs and recovers the original throttl
 
   await page.getByRole("button", { name: "Single run", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Separate single-run draft.");
-  await page.getByRole("button", { name: "Compare models", exact: true }).click();
+  await page.getByRole("button", { name: "Compare & evaluate", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Compare models", exact: true }).click();
   await expect(alpha.getByText("Alpha’s answer")).toBeVisible();
   expect(await page.evaluate((sharedPrompt) => Object.values(localStorage).some((value) => value.includes(sharedPrompt)), prompt)).toBe(false);
   expect(new URL(page.url()).search).not.toContain("synthetic");

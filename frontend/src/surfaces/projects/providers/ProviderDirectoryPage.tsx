@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Card, Input, Select, buttonClass } from "@/components/ui";
+import { Badge, Button, Card, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import {
-  errorMessage, isGatewayEndpointUnavailable, readGatewayWithBackoff, withProject,
+  errorMessage, isGatewayEndpointUnavailable, readGatewayWithBackoff,
   type GatewayReadBackoff, type ProjectScope,
 } from "@/lib/gateway";
-import { useOrg } from "@/lib/org";
 import { assuranceStatusLabels, retentionTierFor, retentionTierLabels, trainingUseLabel } from "@/lib/routing-policy";
 import { serviceTierLabels } from "@/lib/service-tier";
 import { providerLabel } from "@/surfaces/comparison/api";
 import { WorkspaceHeader } from "@/surfaces/dashboard/WorkspacePage";
+import { ProviderNavigation } from "@/surfaces/dashboard/ProviderNavigation";
 import { ConfiguredOfferDetails, readModelOffers, type ModelOffer } from "@/surfaces/models/ModelOffers";
 import { ProjectStatus, useProject } from "../ProjectScope";
 import { OfferAssurance } from "./OfferAssurance";
@@ -25,13 +25,9 @@ const field = "block min-w-0 space-y-1 text-sm font-medium";
 
 export default function ProviderDirectoryPage() {
   const { scope, project } = useProject();
-  const { withScope } = useOrg();
-  const providers = withProject(withScope("/providers"), scope?.project_id);
   const canRead = project?.role === "admin" || project?.role === "developer";
   return <div className="mx-auto min-w-0 max-w-7xl space-y-5">
-    <WorkspaceHeader title="Provider data handling" actions={<Link className={buttonClass({ variant: "outline" })} to={providers}>
-      <ArrowLeft className="size-4" aria-hidden /> Providers
-    </Link>} />
+    <WorkspaceHeader title="Provider data handling" navigation={<ProviderNavigation view="data-handling" />} />
     {!scope || !project ? <ProjectStatus /> : !canRead ? (
       <p className="text-sm text-muted">Provider data handling requires permission to submit requests in this project.</p>
     ) : <Directory key={JSON.stringify([scope, project.client_ref, project.role])}

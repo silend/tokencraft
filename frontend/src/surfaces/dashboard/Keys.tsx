@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, Copy, Plus, Trash2 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Button, Card, Input, Label } from "@/components/ui";
 import { UserAvatar } from "@/components/UserAvatar";
 import { api, ApiError, isDefiniteClientRejection, type ApiAccountUser, type ApiKeyItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useOrg } from "@/lib/org";
-import { gatewayEnabled, withProject } from "@/lib/gateway";
-import { useProject } from "@/surfaces/projects/ProjectScope";
+import { gatewayEnabled } from "@/lib/gateway";
 import { MonthlyBudgetEditor } from "@/surfaces/projects/MonthlyBudgetEditor";
 import { WorkspaceHeader } from "./WorkspacePage";
+import { CredentialNavigation } from "./CredentialNavigation";
 import { BudgetAlertHistory } from "./usage/BudgetAlertHistory";
 
 const keyRequestTimeoutMs = 15_000;
@@ -21,18 +21,19 @@ const keyRequestTimeoutMs = 15_000;
  */
 export default function Keys() {
   const { user } = useAuth();
-  const { current, loading, withScope } = useOrg();
-  const { project } = useProject();
-  if (!user || loading || !current) return null;
-  const projectKeys = gatewayEnabled && (current.role === "owner" || current.role === "admin")
-    ? withProject(withScope("/projects/keys"), project?.id) : undefined;
-  return <AccountKeys key={`${user.id}/${current.account_id}`} accountId={current.account_id} projectKeys={projectKeys}
-    inventory={projectKeys ? withScope("/keys/inventory") : undefined} />;
+  const { current, loading } = useOrg();
+  if (!user) return null;
+  if (!current) return <div className="mx-auto max-w-7xl space-y-4">
+    <WorkspaceHeader title="Organization API keys" />
+    <p role="status" className="text-sm text-muted">{loading ? "Loading organization…" : "Choose an organization to manage API keys."}</p>
+  </div>;
+  const canReview = gatewayEnabled && (current.role === "owner" || current.role === "admin");
+  return <AccountKeys key={`${user.id}/${current.account_id}`} accountId={current.account_id} canReview={canReview} />;
 }
 
-function AccountKeys({ accountId, projectKeys, inventory }: { accountId: string; projectKeys?: string; inventory?: string }) {
+function AccountKeys({ accountId, canReview }: { accountId: string; canReview: boolean }) {
   const [params, setParams] = useSearchParams();
-  const selected = inventory ? params.get("credential_id") : null;
+  const selected = canReview ? params.get("credential_id") : null;
   const formId = useId();
   const [keys, setKeys] = useState<ApiKeyItem[] | null>(null);
   const [creators, setCreators] = useState<Record<string, ApiAccountUser>>({});
@@ -124,9 +125,8 @@ function AccountKeys({ accountId, projectKeys, inventory }: { accountId: string;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <WorkspaceHeader title="Organization API keys" actions={<>
-        {projectKeys && <Link to={projectKeys} className="text-sm font-medium text-brand hover:underline">Project API keys</Link>}
-        {inventory && <Link to={inventory} className="text-sm font-medium text-brand hover:underline">Credential inventory</Link>}
+      <WorkspaceHeader title="Organization API keys"
+        navigation={canReview && <CredentialNavigation view="keys" />} actions={<>
         {selected && <Button type="button" variant="ghost" size="sm" onClick={() => setParams(current => {
           const next = new URLSearchParams(current);
           next.delete("credential_id");
@@ -189,12 +189,12 @@ function AccountKeys({ accountId, projectKeys, inventory }: { accountId: string;
           <table className="w-full text-sm">
             <thead className="border-b border-border text-left text-muted">
               <tr>
-                <th className="px-5 py-3 font-medium">Name</th>
-                <th className="px-5 py-3 font-medium">Key</th>
-                <th className="px-5 py-3 font-medium">Created by</th>
-                <th className="px-5 py-3 font-medium">Created</th>
-                <th className="px-5 py-3 font-medium">Last used</th>
-                <th className="px-5 py-3"></th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Name</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Key</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Created by</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Created</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Last used</th>
+                <th className="px-3 py-2 sm:px-4"></th>
               </tr>
             </thead>
             <tbody>
@@ -215,14 +215,14 @@ function AccountKeys({ accountId, projectKeys, inventory }: { accountId: string;
                   const creator = creators[k.created_by_user_id];
                   return (
                     <tr key={k.id} className="border-b border-border/60 last:border-0">
-                      <td className="px-5 py-3">
+                      <td className="px-3 py-2 sm:px-4">
                         <div className="font-medium text-fg">{k.title}</div>
                         {k.description && <div className="text-xs text-muted">{k.description}</div>}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-3 py-2 sm:px-4">
                         <code className="font-mono text-[13px] text-muted">{k.key_prefix}••••••••</code>
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-3 py-2 sm:px-4">
                         {creator ? (
                           <div className="flex items-center gap-2">
                             <UserAvatar user={creator} className="h-6 w-6 shrink-0 text-[10px]" />
@@ -232,12 +232,12 @@ function AccountKeys({ accountId, projectKeys, inventory }: { accountId: string;
                           <span className="text-xs text-muted">—</span>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-muted">{new Date(k.created_at).toLocaleDateString()}</td>
+                      <td className="px-3 py-2 sm:px-4 text-muted">{new Date(k.created_at).toLocaleDateString()}</td>
                       {/* Last used: date AND time. */}
-                      <td className="px-5 py-3 text-muted">
+                      <td className="px-3 py-2 sm:px-4 text-muted">
                         {k.last_used_at ? new Date(k.last_used_at).toLocaleString() : "No observation recorded"}
                       </td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-3 py-2 sm:px-4 text-right">
                         <button
                           onClick={() => remove(k)}
                           disabled={writing}

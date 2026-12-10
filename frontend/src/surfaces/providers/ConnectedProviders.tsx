@@ -21,7 +21,7 @@ export function ConnectedProviders() {
   const project = requested ? params.get("project_id") ?? undefined : undefined;
   const scope = owner ? { account_id: owner.account_id, project_id: project } : undefined;
   const providers = useConsumerProviders(scope);
-  const { error, reload } = providers;
+  const { error, loading, reload } = providers;
   const connections = providers.connections.filter((connection) =>
     connection.models.length > 0 || connection.status !== "disconnected");
   useEffect(() => {
@@ -30,16 +30,22 @@ export function ConnectedProviders() {
       document.getElementById(target)?.scrollIntoView({ block: "start" });
     }
   }, [connections, hash]);
-  if (!scope || (!connections.length && !error)) return null;
-  return <Card className="space-y-4 p-6">
+  return <Card className="space-y-3 p-card">
     <div>
       <h2 className="font-display font-semibold">Connected providers</h2>
-      <p className="mt-1 text-sm text-muted">{connections.some((connection) => connection.can_connect)
+      {connections.length > 0 && <p className="mt-1 text-sm text-muted">{connections.some((connection) => connection.can_connect)
         ? "Connect an API key to run eligible offers in your personal project. The provider bills your account directly."
-        : "Manage keys saved in your personal project."}</p>
+        : "Manage keys saved in your personal project."}</p>}
     </div>
-    {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error} <button type="button" onClick={reload} className="underline">Retry</button></p>}
-    {connections.map((connection) => <ConnectionCard key={`${scope.account_id}/${scope.project_id}/${connection.binding}`}
+    {loading && <p role="status" className="text-sm text-muted">Loading provider connections…</p>}
+    {!loading && !error && !connections.length && <p className="text-sm text-muted">
+      {scope ? "No providers are available to connect for this project." : "Provider connections require a personal organization."}
+    </p>}
+    {error && <div className="flex flex-wrap items-center gap-2 text-sm">
+      <p role="alert" className="text-rose-600 dark:text-rose-300">{error}</p>
+      <Button type="button" variant="outline" size="sm" onClick={reload}>Retry</Button>
+    </div>}
+    {scope && connections.map((connection) => <ConnectionCard key={`${scope.account_id}/${scope.project_id}/${connection.binding}`}
       connection={connection} scope={scope} reload={reload} />)}
   </Card>;
 }

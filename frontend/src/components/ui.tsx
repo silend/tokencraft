@@ -2,6 +2,7 @@ import { Children, isValidElement, useId, type ComponentProps, type ReactElement
 import { Link } from "react-router-dom";
 import { Button as BButton } from "@base-ui/react/button";
 import { Checkbox as BCheckbox } from "@base-ui/react/checkbox";
+import { Collapsible as BCollapsible } from "@base-ui/react/collapsible";
 import { Dialog as BDialog } from "@base-ui/react/dialog";
 import { Input as BInput } from "@base-ui/react/input";
 import { Menu as BMenu } from "@base-ui/react/menu";
@@ -373,6 +374,31 @@ export function MenuItem({ className, ...props }: MenuItemProps) {
 
 export function MenuSeparator() {
   return <BMenu.Separator className="my-1 border-t border-border" />;
+}
+
+/** An inline disclosure. By default, closing it preserves the contents and any form edits. */
+export function Disclosure({ label, children, className, triggerClassName, panelClassName, onOpenChange, ...trigger }: {
+  label: ReactNode;
+  children: ReactNode;
+  className?: string;
+  triggerClassName?: string;
+  panelClassName?: string;
+  onOpenChange?: (open: boolean) => void;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
+}) {
+  return (
+    <BCollapsible.Root className={className} onOpenChange={onOpenChange}>
+      <BCollapsible.Trigger type="button" {...trigger} className={cn(
+        "group/disclosure inline-flex min-h-control items-center gap-2 text-left text-sm font-semibold text-muted transition-colors hover:bg-hover hover:text-fg data-panel-open:text-fg touch:min-h-control-touch",
+        triggerClassName,
+      )}>
+        {label}
+        <ChevronDown className="size-3.5 shrink-0 group-data-panel-open/disclosure:rotate-180" aria-hidden />
+      </BCollapsible.Trigger>
+      <BCollapsible.Panel keepMounted className={panelClassName}>{children}</BCollapsible.Panel>
+    </BCollapsible.Root>
+  );
 }
 
 /* ── Slider ── */

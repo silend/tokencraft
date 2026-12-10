@@ -189,7 +189,9 @@ test("Library verifies scoped image previews and downloads", async ({ page }) =>
   });
 
   await page.goto(library);
-  await expect(page.getByRole("navigation", { name: "Requests navigation" }).getByRole("link", { name: "Exports" })).toBeVisible();
+  await page.getByRole("button", { name: "Jobs & exports" }).click();
+  await expect(page.getByRole("menuitem", { name: "Exports" })).toBeVisible();
+  await page.keyboard.press("Escape");
   const grid = page.getByRole("button", { name: "Grid", exact: true });
   const list = page.getByRole("button", { name: "List", exact: true });
   const results = page.getByRole("list", { name: "Generated results" });

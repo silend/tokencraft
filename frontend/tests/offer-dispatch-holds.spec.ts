@@ -61,7 +61,7 @@ test("dispatch policy holds an exact offer and shows scoped authorizations durin
   });
 
   await page.goto(`/dashboard/${account}/providers`);
-  await page.getByText("Dispatch policy", { exact: true }).click();
+  await page.getByRole("link", { name: "Dispatch policy", exact: true }).click();
   await page.getByRole("button", { name: "Offer holds", exact: true }).click();
   await page.getByRole("combobox", { name: "Offer", exact: true }).click();
   await page.getByRole("option", { name: /recraft-studio-offer/ }).click();

@@ -48,7 +48,8 @@ test("checks a synthetic tool suite and displays exact case and call results", a
     });
   }
   await page.goto(url);
-  await page.getByRole("button", { name: "Tool checks" }).click();
+  await page.getByRole("button", { name: "Compare & evaluate", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tool checks" }).click();
   await expect(page.getByRole("heading", { name: "Tool contract checks" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run checks" })).toBeDisabled();
   const editor = page.getByRole("textbox", { name: "Tool suite JSON" });
@@ -70,6 +71,6 @@ test("keeps tool checks unavailable to a read-only project session", async ({ pa
   await mockWorkspace(page, "client_viewer");
   await page.goto(url + "&playground_mode=tool-checks");
   await expect(page.getByText("Your client viewer role can inspect requests for this client.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tool checks" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Compare & evaluate/ })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Tool suite JSON" })).toHaveCount(0);
 });

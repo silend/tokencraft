@@ -33,32 +33,31 @@ export default function Organization({ section = "general" }: { section?: "gener
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <WorkspaceHeader title="Organization" />
-      {canManage && (
+      <WorkspaceHeader title="Organization" navigation={canManage && (
         <nav aria-label="Organization sections" className={sectionNavClass}>
           <NavLink end className={sectionLinkClass} to={organizationPath()}>General and members</NavLink>
           {gatewayEnabled && <NavLink className={sectionLinkClass} to={organizationPath("/routing-policy")}>Routing policy</NavLink>}
           <NavLink className={sectionLinkClass} to={organizationPath("/audit")}>Audit log</NavLink>
         </nav>
-      )}
-      <div className="max-w-4xl space-y-6">
+      )} />
+      <div className="space-y-4">
         {section === "routing-policy" && (
-          canManage ? <OrganizationRouting key={current.account_id} accountId={current.account_id} />
+          canManage ? <div className="max-w-4xl"><OrganizationRouting key={current.account_id} accountId={current.account_id} /></div>
             : <p role="status" className="text-sm text-muted">Organization owners and admins can manage routing policy.</p>
         )}
         {section === "audit" && (
           canManage ? <OrganizationAudit key={current.account_id} accountId={current.account_id} />
             : <p role="status" className="text-sm text-muted">Organization owners and admins can view the audit log.</p>
         )}
-        {section === "general" && <>
-          <section aria-labelledby="general" className="space-y-3">
+        {section === "general" && <div className="grid min-w-0 items-start gap-list xl:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]">
+          <section aria-labelledby="general" className="min-w-0 space-y-3">
             <h2 id="general" ref={generalHeading} tabIndex={-1} className="scroll-mt-20 font-display text-lg font-semibold">
               General
             </h2>
             <OrganizationGeneral key={current.account_id} account={current} />
           </section>
           <OrganizationMembers key={current.account_id} accountId={current.account_id} />
-        </>}
+        </div>}
       </div>
     </div>
   );
@@ -133,7 +132,7 @@ function OrganizationMembers({ accountId }: { accountId: string }) {
     canManage && !m.is_you && m.role !== "owner" && (myRole === "owner" || m.role === "member");
 
   return (
-    <section aria-labelledby="members" className="space-y-3">
+    <section aria-labelledby="members" className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="members" className="font-display text-lg font-semibold">Members</h2>
         {myRole && <p className="text-sm text-muted">Your role <Badge tone="brand">{myRole}</Badge></p>}
@@ -141,49 +140,44 @@ function OrganizationMembers({ accountId }: { accountId: string }) {
 
       <Card className="overflow-hidden">
         {members === null ? (
-          <p className="px-5 py-4 text-sm text-muted">Loading…</p>
+          <p role="status" className="p-card text-sm text-muted">Loading members…</p>
+        ) : members.length === 0 && !notice ? (
+          <p className="p-card text-sm text-muted">No members to display.</p>
         ) : (
-          <table className="w-full text-sm">
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.user_id} className="border-b border-border/60 last:border-0">
-                  <td className="py-3 pl-5 pr-3">
-                    <div className="flex items-center gap-3">
-                      {/* Their chosen avatar: upload, gravatar, or initials. */}
-                      <UserAvatar user={m} className="h-9 w-9 shrink-0 text-xs" />
-                      <div className="min-w-0">
-                        <div className="font-medium text-fg">
-                          {m.display_name ?? "—"}
-                          {m.is_you && <span className="ml-2 text-xs text-brand">you</span>}
-                        </div>
-                        <div className="truncate text-xs text-muted">{m.email}</div>
+          <ul className="divide-y divide-border text-sm">
+            {members.map((m) => (
+              <li key={m.user_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+                <div className="min-w-0 flex-[1_1_11rem]">
+                  <div className="flex items-center gap-3">
+                    {/* Their chosen avatar: upload, gravatar, or initials. */}
+                    <UserAvatar user={m} className="h-9 w-9 shrink-0 text-xs" />
+                    <div className="min-w-0 wrap-anywhere">
+                      <div className="font-medium text-fg">
+                        {m.display_name ?? "—"}
+                        {m.is_you && <span className="ml-2 text-xs text-brand">you</span>}
                       </div>
+                      <div className="text-xs text-muted">{m.email}</div>
                     </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <Badge tone={m.role === "owner" ? "brand" : m.role === "admin" ? "green" : "muted"}>{m.role}</Badge>
-                  </td>
-                  <td className="hidden px-3 py-3 text-xs text-muted sm:table-cell">
-                    joined {new Date(m.joined_at).toLocaleDateString()}
-                  </td>
-                  <td className="py-3 pl-3 pr-5 text-right">
-                    {canRemove(m) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => remove(m)}
-                        disabled={busyId !== null}
-                        className="border-rose-500/40 text-rose-500 hover:border-rose-500"
-                      >
-                        <UserMinus className="h-3.5 w-3.5" />
-                        {busyId === m.user_id ? "…" : "Remove"}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={m.role === "owner" ? "brand" : m.role === "admin" ? "green" : "muted"}>{m.role}</Badge>
+                  <span className="text-xs text-muted">Joined {new Date(m.joined_at).toLocaleDateString()}</span>
+                  {canRemove(m) && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => remove(m)}
+                      disabled={busyId !== null}
+                    >
+                      <UserMinus className="size-3.5" aria-hidden />
+                      {busyId === m.user_id ? "…" : "Remove"}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
         <NoticeRow notice={notice} className="px-5 pb-4" />
       </Card>

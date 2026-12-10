@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowUpRight, BarChart3, RefreshCw } from "lucide-react";
+import { ArrowUpRight, BarChart3, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge, Button, Card, Input, Select, ToggleChips, buttonClass } from "@/components/ui";
-import { errorMessage, gatewayRequest, withProject, type GatewayReadBackoff, type ProjectScope } from "@/lib/gateway";
-import { useOrg } from "@/lib/org";
+import { errorMessage, gatewayRequest, type GatewayReadBackoff, type ProjectScope } from "@/lib/gateway";
 import type { ModelCatalog, UsageFilters, UsageReport } from "@/surfaces/comparison/api";
 import { customWindow, recentWindow, usageModelName, windowLabel, type UsageWindow } from "@/surfaces/dashboard/usage/usageData";
 import { usageRequestsLink } from "@/surfaces/dashboard/usageRequestsLink";
 import { WorkspaceHeader } from "@/surfaces/dashboard/WorkspacePage";
+import { UsageNavigation } from "@/surfaces/dashboard/usage/UsageNavigation";
 import { ProjectStatus, useProject } from "@/surfaces/projects/ProjectScope";
 import { shiftDate } from "@/surfaces/requests/historyDiagnostics";
 import { ProjectRankingTrend } from "./ProjectRankingTrend";
@@ -22,13 +22,12 @@ const rowsPerPage = 15;
 
 export default function ProjectRankings() {
   const { scope, project } = useProject();
-  const { withScope } = useOrg();
-  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-4"><WorkspaceHeader title="Project rankings" /><ProjectStatus /></div>;
+  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-4"><WorkspaceHeader title="Project rankings" navigation={<UsageNavigation view="rankings" />} /><ProjectStatus /></div>;
   return <Rankings key={JSON.stringify([scope, project.client_ref, project.role])} scope={scope} clientRef={project.client_ref ?? ""}
-    canReadRequests={project.role !== "billing_viewer"} usage={withProject(withScope("/usage"), scope.project_id)} />;
+    canReadRequests={project.role !== "billing_viewer"} />;
 }
 
-function Rankings({ scope, clientRef, canReadRequests, usage }: { scope: ProjectScope; clientRef: string; canReadRequests: boolean; usage: string }) {
+function Rankings({ scope, clientRef, canReadRequests }: { scope: ProjectScope; clientRef: string; canReadRequests: boolean }) {
   const { account_id, project_id } = scope;
   const [window, setWindow] = useState(() => recentWindow(7));
   const [period, setPeriod] = useState<Period>("7");
@@ -88,8 +87,8 @@ function Rankings({ scope, clientRef, canReadRequests, usage }: { scope: Project
   }
 
   return <div className="mx-auto min-w-0 max-w-7xl space-y-4">
-    <WorkspaceHeader title="Project rankings" description="Observed usage for the selected project and time window." actions={<>
-      <Link to={usage} className={buttonClass({ variant: "outline" })}><ArrowLeft className="size-4" aria-hidden /> Usage</Link>
+    <WorkspaceHeader title="Project rankings" description="Rank models by activity, cost, or completion time."
+      navigation={<UsageNavigation view="rankings" />} actions={<>
       <Button type="button" variant="outline" aria-label="Refresh rankings" onClick={() => setRevision((value) => value + 1)}><RefreshCw className="size-4" aria-hidden /></Button>
     </>} />
     <Card className="min-w-0 space-y-3 p-4 sm:p-5">

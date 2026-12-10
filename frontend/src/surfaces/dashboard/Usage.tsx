@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarRange, RefreshCw } from "lucide-react";
-import { Button, Card, buttonClass } from "@/components/ui";
-import { withProject, type GatewayReadBackoff, type ProjectScope } from "@/lib/gateway";
+import { Button, Card, buttonClass, skeleton } from "@/components/ui";
+import type { GatewayReadBackoff, ProjectScope } from "@/lib/gateway";
 import { useOrg } from "@/lib/org";
+import { cn } from "@/lib/cn";
 import { useKeyAttribution } from "@/lib/useKeyAttribution";
 import { ProjectStatus, useProject } from "@/surfaces/projects/ProjectScope";
 import { comparisonApi, providerChoices, type Catalog, type UsageGroupBy, type UsageReport } from "@/surfaces/comparison/api";
@@ -25,13 +26,13 @@ import { previousWindow, recentWindow, type MetricId, type UsageSelection } from
 import { downloadUsagePage, useUsageDownload } from "./usage/usageDownload";
 import { useUsageReport } from "./usage/useUsageReport";
 import { WorkspaceHeader } from "./WorkspacePage";
-import { performanceLink } from "./performance/providerPerformance";
+import { UsageNavigation } from "./usage/UsageNavigation";
 
 const refreshedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export default function Usage() {
   const { scope, project, reload } = useProject();
-  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-5"><WorkspaceHeader title="Usage" /><ProjectStatus /></div>;
+  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-5"><WorkspaceHeader title="Usage" navigation={<UsageNavigation view="report" />} /><ProjectStatus /></div>;
   return <UsageWorkspace key={JSON.stringify([scope, project.client_ref, project.role])} scope={scope}
     boundClient={project.client_ref} canSettle={project.role === "admin"}
     canReadRequests={project.role !== "billing_viewer"} reloadProjects={reload} />;
@@ -152,33 +153,32 @@ function UsageWorkspace({ scope, boundClient, canSettle, canReadRequests, reload
   );
 
   return (
-    <div className="mx-auto min-w-0 max-w-7xl space-y-5">
-      <WorkspaceHeader title="Usage" actions={<>
-          <Link className={buttonClass({ variant: "outline" })} to={withProject(withScope("/usage/rankings"), scope.project_id)}>
-            Project rankings <ArrowUpRight className="h-4 w-4" aria-hidden />
-          </Link>
-          {canReadRequests && <Link className={buttonClass({ variant: "outline" })} to={performanceLink(scope)}>
-            Provider performance <ArrowUpRight className="h-4 w-4" aria-hidden />
-          </Link>}
-          {canLinkRequests && current && <Link className={buttonClass({ variant: "outline" })} to={usageRequestsLink(scope, current)}>
-            Matching requests <ArrowUpRight className="h-4 w-4" aria-hidden />
-          </Link>}
-          <Button type="button" variant="outline" className="size-control px-0 touch:size-control-touch" aria-label="Refresh usage" title="Refresh usage" onClick={refresh}>
-            <RefreshCw className="h-4 w-4" aria-hidden />
-          </Button>
+    <div className="mx-auto min-w-0 max-w-7xl space-y-4">
+      <WorkspaceHeader title="Usage" navigation={<UsageNavigation view="report" />} actions={<>
+        {canLinkRequests && current && <Link className={buttonClass({ variant: "ghost", size: "sm" }, "px-2 font-sans text-sm tracking-normal normal-case")} to={usageRequestsLink(scope, current)}>
+          Matching requests <ArrowUpRight className="size-3.5" aria-hidden />
+        </Link>}
+        <Button type="button" variant="outline" size="sm" className="size-control-sm px-0 touch:size-control-touch"
+          aria-label="Refresh usage" title="Refresh usage" onClick={refresh}>
+          <RefreshCw className="size-3.5" aria-hidden />
+        </Button>
       </>} />
 
       <UsageControls query={query} boundClient={boundClient} models={[...modelChoices].sort()} providers={providers}
         keyAttribution={attribution.usage} onChange={changeFilters} />
-      <SavedUsageReports scope={scope} bound={Boolean(boundClient)} draft={draft} onApply={applySaved} />
+      <SavedUsageReports scope={scope} bound={Boolean(boundClient)} draft={draft} onApply={applySaved} actions={<>
+        {canWatchBudget && <a href="#budget-watch" className={buttonClass({ variant: "ghost", size: "sm" })}>Budget Watch</a>}
+        {current && comparisonFilters && <Button type="button" variant="outline" size="sm" aria-expanded={compare}
+          aria-controls={compare ? comparisonId : undefined} onClick={() => setCompare((value) => !value)}>
+          <CalendarRange className="size-3.5" aria-hidden /> {compare ? "Hide period comparison" : "Compare previous period"}
+        </Button>}
+      </>} />
 
-      {current && <UsageSummary report={current} />}
-      {canWatchBudget && <BudgetWatch scope={scope} clientFilter={client_ref} revision={revision}
-        projectSettings={withScope("/projects/routing")} organizationSettings={withScope("/organization/routing-policy")} />}
-      {current && comparisonFilters && <Button type="button" variant="outline" size="sm" aria-expanded={compare}
-        aria-controls={compare ? comparisonId : undefined} onClick={() => setCompare((value) => !value)}>
-        <CalendarRange className="h-4 w-4" aria-hidden /> {compare ? "Hide period comparison" : "Compare previous period"}
-      </Button>}
+      {current ? <UsageSummary report={current} /> : !chartError && (
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4" aria-hidden>
+          {Array.from({ length: 4 }, (_, index) => <div key={index} className={cn(skeleton, "h-25")} />)}
+        </div>
+      )}
       {compare && comparisonFilters && <>
         {current && <UsageComparison id={comparisonId} current={current} previous={comparison.result} window={comparisonFilters}
           onRetry={comparison.retry} requestLink={canLinkRequests ? (entry) => usageRequestsLink(scope, entry) : undefined} />}
@@ -194,7 +194,7 @@ function UsageWorkspace({ scope, boundClient, canSettle, canReadRequests, reload
             {chartError ? <div role="alert">
               <p className="font-semibold">Usage chart unavailable</p>
               <p className="mt-1 text-sm text-muted">{chartError}</p>
-              <Button type="button" size="sm" variant="outline" className="mt-3 rounded-md" onClick={timelineRequest.retry}>Retry usage</Button>
+              <Button type="button" size="sm" variant="outline" className="mt-3" onClick={timelineRequest.retry}>Retry usage</Button>
             </div> : <p className="text-sm text-muted" role="status">Loading usage chart…</p>}
           </Card>
         )}
@@ -202,10 +202,6 @@ function UsageWorkspace({ scope, boundClient, canSettle, canReadRequests, reload
           onModel={(model) => changeFilters({ ...query, model })} />
       </div>
 
-      {current && <>
-        <ResponseCacheActivity scope={scope} filters={query} revision={revision} backoff={backoff} />
-        <PromptCacheUsage report={current} /><UsageCharges report={current} />
-      </>}
       <UsageBreakdown result={breakdown} groupBy={groupBy} secondaryGroupBy={secondaryGroupBy}
         page={cursors.length + 1} keyAttribution={attribution.usage}
         onGroup={(group) => {
@@ -222,6 +218,17 @@ function UsageWorkspace({ scope, boundClient, canSettle, canReadRequests, reload
           ? (entry, group) => usageRequestsLink(scope, entry, group) : undefined} />
 
       {current && <p className="text-xs text-muted">Usage is grouped by request acceptance. Updated {refreshedAt.format(new Date(current.as_of))} UTC.</p>}
+      {canWatchBudget && <div id="budget-watch" tabIndex={-1} className="scroll-mt-16">
+        <BudgetWatch scope={scope} clientFilter={client_ref} revision={revision}
+          projectSettings={withScope("/projects/routing")} organizationSettings={withScope("/organization/routing-policy")} />
+      </div>}
+      {current && <>
+        <div className={current.totals.prompt_cache ? "grid min-w-0 items-start gap-3 xl:grid-cols-2" : undefined}>
+          <ResponseCacheActivity scope={scope} filters={query} revision={revision} backoff={backoff} />
+          <PromptCacheUsage report={current} />
+        </div>
+        <UsageCharges report={current} />
+      </>}
       {canSettle && <SupplierSettlements scope={scope} onRecorded={refresh} />}
     </div>
   );

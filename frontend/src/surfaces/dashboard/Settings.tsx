@@ -13,12 +13,29 @@ import { googleSsoEnabled, requestGoogleAccessToken } from "@/lib/google";
 import { useOrg } from "@/lib/org";
 import { ConnectedProviders } from "@/surfaces/providers/ConnectedProviders";
 import { EmailVerificationPrompt } from "@/surfaces/auth/EmailVerificationPrompt";
-import { WorkspaceHeader } from "./WorkspacePage";
+import { WorkspaceHeader, sectionLinkClass, sectionNavClass } from "./WorkspacePage";
+
+const settingsTabs = [
+  { id: "profile", label: "Profile" },
+  { id: "security", label: "Security" },
+  { id: "providers", label: "Connected providers" },
+] as const;
+type SettingsView = (typeof settingsTabs)[number]["id"];
+const securityPath = "/dashboard/user/settings?view=security";
 
 export default function Settings() {
   const { user } = useAuth();
   const { withScope } = useOrg();
-  const { hash } = useLocation();
+  const { hash, pathname } = useLocation();
+  const [params] = useSearchParams();
+  const selected = settingsTabs.find(({ id }) => params.get("view") === id)?.id;
+  const view = hash === "#email-verification" || hash === "#settings-security" ? "security"
+    : hash.startsWith("#connect-") ? "providers"
+    : selected ?? (params.has("artcraft") ? "security" : "profile");
+  const [visited, setVisited] = useState<ReadonlySet<SettingsView>>(() => new Set([view]));
+  useEffect(() => {
+    setVisited((previous) => previous.has(view) ? previous : new Set([...previous, view]));
+  }, [view]);
   const verification = useRef<HTMLElement>(null);
   const unverified = user?.email_verified === false;
   useEffect(() => {
@@ -28,23 +45,34 @@ export default function Settings() {
   }, [hash, unverified]);
   if (!user) return null;
 
+  function viewLink(id: SettingsView) {
+    const next = new URLSearchParams(params);
+    if (id === "profile" && !next.has("artcraft")) next.delete("view");
+    else next.set("view", id);
+    return { pathname, search: next.toString() };
+  }
+
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4">
       <WorkspaceHeader title="User settings" actions={
         <Link to={withScope("/audit")} className="text-sm font-medium text-brand hover:underline">My activity</Link>
+      } navigation={
+        <nav aria-label="User settings sections" className={sectionNavClass}>
+          {settingsTabs.map(({ id, label }) => <Link key={id} to={viewLink(id)} className={sectionLinkClass}
+            aria-current={view === id ? "page" : undefined}>{label}</Link>)}
+        </nav>
       } />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <section aria-labelledby="settings-profile" className="min-w-0 space-y-3">
-          <h2 id="settings-profile" className="text-xl font-semibold">Profile</h2>
-          <Card className="p-4 sm:p-5">
-            <h3 className="font-display font-semibold">Display name</h3>
+      {(view === "profile" || visited.has("profile")) && (
+        <section id="settings-profile" aria-label="Profile" hidden={view !== "profile"} className="min-w-0 max-w-3xl space-y-3">
+          <Card className="p-card">
+            <h2 className="font-display font-semibold">Display name</h2>
             <NameEditor />
           </Card>
           <AvatarCard />
-          <ConnectedProviders />
         </section>
-        <section aria-labelledby="settings-security" className="min-w-0 space-y-3">
-          <h2 id="settings-security" className="text-xl font-semibold">Security</h2>
+      )}
+      {(view === "security" || visited.has("security")) && (
+        <section id="settings-security" aria-label="Security" hidden={view !== "security"} className="min-w-0 max-w-4xl space-y-3">
           <div>
             <ChangeEmailCard />
             <EmailVerificationPrompt sectionRef={verification} />
@@ -53,7 +81,12 @@ export default function Settings() {
           <LoginMethodsCard />
           <SessionsCard />
         </section>
-      </div>
+      )}
+      {(view === "providers" || visited.has("providers")) && (
+        <section aria-label="Connected providers" hidden={view !== "providers"} className="min-w-0 max-w-4xl">
+          <ConnectedProviders />
+        </section>
+      )}
     </div>
   );
 }
@@ -705,7 +738,7 @@ function LoginMethodsCard() {
               variant="outline"
               size="sm"
               disabled={busy !== null}
-              onClick={() => void startGithubSignIn("/dashboard/user/settings", "link")}
+              onClick={() => void startGithubSignIn(securityPath, "link")}
             >
               Connect
             </Button>

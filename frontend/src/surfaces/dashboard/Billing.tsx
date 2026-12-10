@@ -5,6 +5,7 @@ import { useCommerce } from "@/lib/commerce";
 import { errorMessage, gatewayRequest, withProject } from "@/lib/gateway";
 import { useOrg } from "@/lib/org";
 import { useProject } from "@/surfaces/projects/ProjectScope";
+import { WorkspaceHeader } from "./WorkspacePage";
 
 type Balance = {
   available_usd_nanos: string;
@@ -40,7 +41,11 @@ export default function Billing() {
   const { current, withScope } = useOrg();
   const { project } = useProject();
   const capabilities = useCommerce();
-  return current && <BillingAccount key={current.account_id} account={current.account_id}
+  if (!current) return <div className="mx-auto max-w-7xl space-y-4">
+    <WorkspaceHeader title="Billing" />
+    <p className="text-sm text-muted">Choose an organization to view its credits and payments.</p>
+  </div>;
+  return <BillingAccount key={current.account_id} account={current.account_id}
     checkout={capabilities?.checkout === true}
     project={project?.id} requests={withScope("/requests")} />;
 }
@@ -150,84 +155,89 @@ function BillingAccount({ account, checkout, project, requests }: {
   const processorLabels = new Map(processors.map(({ id, label }) => [id, label]));
   const active = history?.topups.find((topup) => topup.id === topupId);
   return (
-    <section className="mx-auto max-w-4xl space-y-6">
-      <h1 className="font-display text-3xl font-bold">Billing</h1>
-      {error && <div role="alert" className="rounded-lg border border-border bg-surface p-4 text-sm">
+    <div className="mx-auto max-w-7xl space-y-4">
+      <WorkspaceHeader title="Billing" actions={
+        <Link to={withProject(requests, project)} className="text-sm font-medium text-brand hover:underline">Request history</Link>
+      } />
+      {error && <div role="alert" className="border border-border bg-surface p-card text-sm">
         {error}
         <Button className="ml-3" variant="outline" onClick={() => setReload((value) => value + 1)}>Retry</Button>
       </div>}
-      <Card className="p-6">
-        <h2 className="font-display text-lg font-semibold">Available credits</h2>
-        {balance ? <>
-          <div className="my-2 font-display text-3xl font-bold">{formatUsd.format(Number(balance.available_usd_nanos) / 1e9)}</div>
-          <p className="text-sm text-muted">{formatUsd.format(Number(balance.reserved_usd_nanos) / 1e9)} reserved</p>
-          {balance.admissions_paused && <p className="mt-2 text-sm">New managed requests are paused.</p>}
-        </> : !error && <p role="status">Loading balance…</p>}
-        <Link to={withProject(requests, project)} className="mt-3 inline-block text-sm text-brand hover:underline">Request history</Link>
-      </Card>
-      {checkout && <Card className="space-y-4 p-6">
-        <h2 className="font-display text-lg font-semibold">Add credits</h2>
-        {history?.amounts_cents.length === 0 && <p className="text-sm text-muted">New checkouts are paused.</p>}
-        {Boolean(history?.amounts_cents.length) && processor && (
-          <div className="space-y-2">
-            {processors.length > 1 && (
-              <label className="flex flex-wrap items-center gap-2 text-sm">
-                Payment processor
-                <Select value={processor.id} disabled={busy} onValueChange={(value) => setProcessorId(value)}
-                  className="rounded-md border border-border bg-surface px-3 py-2">
-                  {processors.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </Select>
-              </label>
-            )}
-            {processor.methods.length > 0 && <p className="text-sm text-muted">
-              {processors.length === 1 && `${processor.label} · `}{processor.methods.join(", ")}
-            </p>}
+      <div className={checkout ? "grid min-w-0 items-stretch gap-list lg:grid-cols-2" : undefined}>
+        <Card className="p-card">
+          <h2 className="font-display text-lg font-semibold">Available credits</h2>
+          {balance ? <>
+            <div className="my-2 font-display text-3xl font-bold">{formatUsd.format(Number(balance.available_usd_nanos) / 1e9)}</div>
+            <p className="text-sm text-muted">{formatUsd.format(Number(balance.reserved_usd_nanos) / 1e9)} reserved</p>
+            {balance.admissions_paused && <p className="mt-2 text-sm">New managed requests are paused.</p>}
+          </> : !error && <p role="status">Loading balance…</p>}
+        </Card>
+        {checkout && <Card className="space-y-3 p-card">
+          <h2 className="font-display text-lg font-semibold">Add credits</h2>
+          {history?.amounts_cents.length === 0 && <p className="text-sm text-muted">New checkouts are paused.</p>}
+          {Boolean(history?.amounts_cents.length) && processor && (
+            <div className="space-y-2">
+              {processors.length > 1 && (
+                <label className="flex flex-wrap items-center gap-2 text-sm">
+                  Payment processor
+                  <Select value={processor.id} disabled={busy} onValueChange={(value) => setProcessorId(value)}
+                    className="bg-surface">
+                    {processors.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  </Select>
+                </label>
+              )}
+              {processor.methods.length > 0 && <p className="text-sm text-muted">
+                {processors.length === 1 && `${processor.label} · `}{processor.methods.join(", ")}
+              </p>}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {history?.amounts_cents.map((cents) => <Button key={cents} disabled={busy || !processor}
+              onClick={() => purchase(cents)}>{formatUsd.format(cents / 100)}</Button>)}
           </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {history?.amounts_cents.map((cents) => <Button key={cents} disabled={busy || !processor}
-            onClick={() => purchase(cents)}>{formatUsd.format(cents / 100)}</Button>)}
-        </div>
-        {active && <p role="status">{labels[active.status]}</p>}
-        {active?.status === "pending" && active.processor === "fixture" && fixtureCheckout && (
-          <Button disabled={busy} onClick={() => update(active.id, "confirm-fixture")}>Confirm test payment</Button>
-        )}
-      </Card>}
-      {checkout && <Card className="p-6">
-        <h2 className="font-display text-lg font-semibold">Top-up history</h2>
-        {history?.topups.length === 0 && <p className="mt-2 text-sm text-muted">No top-ups yet.</p>}
-        <ul className="mt-3 divide-y divide-border">
-          {history?.topups.map((topup) => <li key={topup.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
-              <p>{formatUsd.format(topup.amount_cents / 100)} · {labels[topup.status]}</p>
-              <div className="text-sm text-muted">
-                {processorLabels.get(topup.processor) &&
-                  <span>{processorLabels.get(topup.processor)} · </span>}
-                <time dateTime={topup.created_at}>{new Date(topup.created_at).toLocaleString()}</time>
+          {active && <p role="status">{labels[active.status]}</p>}
+          {active?.status === "pending" && active.processor === "fixture" && fixtureCheckout && (
+            <Button disabled={busy} onClick={() => update(active.id, "confirm-fixture")}>Confirm test payment</Button>
+          )}
+        </Card>}
+      </div>
+      <div className={checkout ? "grid min-w-0 items-start gap-list lg:grid-cols-2" : undefined}>
+        {checkout && <Card className="p-card">
+          <h2 className="font-display text-lg font-semibold">Top-up history</h2>
+          {history?.topups.length === 0 && <p className="mt-2 text-sm text-muted">No top-ups yet.</p>}
+          <ul className="mt-3 divide-y divide-border">
+            {history?.topups.map((topup) => <li key={topup.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p>{formatUsd.format(topup.amount_cents / 100)} · {labels[topup.status]}</p>
+                <div className="text-sm text-muted">
+                  {processorLabels.get(topup.processor) &&
+                    <span>{processorLabels.get(topup.processor)} · </span>}
+                  <time dateTime={topup.created_at}>{new Date(topup.created_at).toLocaleString()}</time>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {topup.checkout_url && <a className="text-sm text-brand hover:underline" href={topup.checkout_url}>Resume checkout</a>}
-              {topup.refundable && <Button variant="outline" disabled={busy}
-                onClick={() => update(topup.id, "refund")}>Refund</Button>}
-              {topup.refund_pending && <Button variant="outline" disabled={busy}
-                onClick={() => update(topup.id, "refund")}>Check refund</Button>}
-            </div>
-          </li>)}
-        </ul>
-      </Card>}
-      {Boolean(balance?.recent_charges?.length) && <Card className="p-6">
-        <h2 className="font-display text-lg font-semibold">Recent inference charges</h2>
-        <ul className="mt-3 divide-y divide-border">
-          {balance?.recent_charges?.map((charge) => <li key={charge.request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <Link className="text-sm text-brand hover:underline"
-              to={withProject(requests, charge.project_id) + "&request_id=" + encodeURIComponent(charge.request_id)}>
-              View request {charge.request_id}
-            </Link>
-            <p>{formatUsd.format(Number(charge.amount_usd_nanos) / 1e9)}</p>
-          </li>)}
-        </ul>
-      </Card>}
-    </section>
+              <div className="flex items-center gap-2">
+                {topup.checkout_url && <a className="text-sm text-brand hover:underline" href={topup.checkout_url}>Resume checkout</a>}
+                {topup.refundable && <Button variant="outline" disabled={busy}
+                  onClick={() => update(topup.id, "refund")}>Refund</Button>}
+                {topup.refund_pending && <Button variant="outline" disabled={busy}
+                  onClick={() => update(topup.id, "refund")}>Check refund</Button>}
+              </div>
+            </li>)}
+          </ul>
+        </Card>}
+        {Boolean(balance?.recent_charges?.length) && <Card className="p-card">
+          <h2 className="font-display text-lg font-semibold">Recent inference charges</h2>
+          <ul className="mt-3 divide-y divide-border">
+            {balance?.recent_charges?.map((charge) => <li key={charge.request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <Link className="min-w-0 wrap-anywhere text-sm text-brand hover:underline"
+                to={withProject(requests, charge.project_id) + "&request_id=" + encodeURIComponent(charge.request_id)}>
+                View request {charge.request_id}
+              </Link>
+              <p>{formatUsd.format(Number(charge.amount_usd_nanos) / 1e9)}</p>
+            </li>)}
+          </ul>
+        </Card>}
+      </div>
+    </div>
   );
 }

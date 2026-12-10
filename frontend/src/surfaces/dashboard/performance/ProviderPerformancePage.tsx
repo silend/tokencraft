@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Activity, Download, RefreshCw } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Badge, Button, Card, Select, buttonClass } from "@/components/ui";
+import { Activity, Download, RefreshCw } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Badge, Button, Card, Select } from "@/components/ui";
 import { downloadBlob } from "@/lib/download";
 import {
   errorMessage, isGatewayEndpointUnavailable, readGatewayWithBackoff,
-  withProject, type GatewayReadBackoff, type ProjectScope,
+  type GatewayReadBackoff, type ProjectScope,
 } from "@/lib/gateway";
-import { useOrg } from "@/lib/org";
 import { serviceTierLabels } from "@/lib/service-tier";
 import { providerLabel } from "@/surfaces/comparison/api";
-import { WorkspaceHeader } from "@/surfaces/dashboard/WorkspacePage";
+import { WorkspaceHeader } from "../WorkspacePage";
+import { UsageNavigation } from "../usage/UsageNavigation";
 import { ProjectStatus, useProject } from "@/surfaces/projects/ProjectScope";
 import { PerformanceTable } from "./PerformanceTable";
 import { PerformanceTrend } from "./PerformanceTrend";
@@ -28,27 +28,23 @@ type Outcome = { result: "ready"; report: ProviderPerformance } | { result: "err
 
 export default function ProviderPerformancePage() {
   const { scope, project } = useProject();
-  const { withScope } = useOrg();
-  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-5"><WorkspaceHeader title="Provider performance" /><ProjectStatus /></div>;
-  const usage = withProject(withScope("/usage"), scope.project_id);
+  if (!scope || !project) return <div className="mx-auto max-w-7xl space-y-5"><PerformanceHeader /><ProjectStatus /></div>;
   if (project.role === "billing_viewer") return <div className="mx-auto max-w-7xl space-y-5">
-    <PerformanceHeader usage={usage} />
+    <PerformanceHeader />
     <p className="text-sm text-muted">Your billing viewer role can read project usage. Provider performance requires project request access.</p>
   </div>;
   return <PerformanceWorkspace key={JSON.stringify([scope, project.role, project.client_ref])} scope={scope}
-    client={project.client_ref} usage={usage} />;
+    client={project.client_ref} />;
 }
 
-function PerformanceHeader({ usage, onRefresh }: { usage: string; onRefresh?: () => void }) {
+function PerformanceHeader({ onRefresh }: { onRefresh?: () => void }) {
   return <WorkspaceHeader title="Provider performance"
     description="Compare real provider endpoint observations from requests in this project."
-    actions={<>
-      <Link to={usage} className={buttonClass({ variant: "outline" })}><ArrowLeft className="size-4" aria-hidden /> Usage</Link>
-      {onRefresh && <Button type="button" variant="outline" onClick={onRefresh}><RefreshCw className="size-4" aria-hidden /> Refresh observations</Button>}
-    </>} />;
+    navigation={<UsageNavigation view="performance" />}
+    actions={onRefresh && <Button type="button" variant="outline" onClick={onRefresh}><RefreshCw className="size-4" aria-hidden /> Refresh observations</Button>} />;
 }
 
-function PerformanceWorkspace({ scope, client, usage }: { scope: ProjectScope; client: string | null; usage: string }) {
+function PerformanceWorkspace({ scope, client }: { scope: ProjectScope; client: string | null }) {
   const { account_id, project_id } = scope;
   const [params, setParams] = useSearchParams();
   const requestedModel = params.get("model") ?? "";
@@ -92,7 +88,7 @@ function PerformanceWorkspace({ scope, client, usage }: { scope: ProjectScope; c
   }
 
   return <div className="mx-auto min-w-0 max-w-7xl space-y-5">
-    <PerformanceHeader usage={usage} onRefresh={() => setRevision((value) => value + 1)} />
+    <PerformanceHeader onRefresh={() => setRevision((value) => value + 1)} />
     <Card className="min-w-0 space-y-3 p-4 sm:p-5">
       <div className="grid gap-3 md:grid-cols-2">
         <div className={fieldClass}>

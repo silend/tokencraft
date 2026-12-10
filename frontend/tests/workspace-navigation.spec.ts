@@ -139,7 +139,7 @@ test("chat presets save immutable revisions and open a pinned revision in Playgr
 });
 
 test("mobile navigation reaches generation jobs and returns to scoped request history", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 320, height: 800 });
   await mockWorkspace(page);
   let jobsAvailable = false;
   await page.route("**/v1/jobs?*", route => {
@@ -162,15 +162,22 @@ test("mobile navigation reaches generation jobs and returns to scoped request hi
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 
   const tabs = page.getByRole("navigation", { name: "Requests navigation" });
-  await tabs.getByRole("link", { name: "Generation jobs" }).click();
+  const jobs = tabs.getByRole("button", { name: "More views", exact: true });
+  await jobs.press("Enter");
+  await page.getByRole("menuitem", { name: "Generation jobs", exact: true }).click();
   await expect(page).toHaveURL(workspace + "/requests/generation?project_id=" + secondProject);
-  await expect(tabs.getByRole("link", { name: "Generation jobs" })).toHaveAttribute("aria-current", "page");
+  const generation = tabs.getByRole("button", { name: "More views: Generation jobs" });
+  await expect(generation).toHaveAttribute("aria-current", "true");
+  await generation.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Generation jobs", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(generation).toBeFocused();
   await expect(page.getByRole("combobox", { name: "Project", exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "Jobs temporarily unavailable" })).toBeVisible();
   jobsAvailable = true;
   await page.getByRole("button", { name: "Retry jobs" }).click();
   await expect(page.getByText("No generation jobs yet.")).toBeVisible();
-  await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(360);
+  await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
 
   await tabs.getByRole("link", { name: "History" }).click();
   await expect(page).toHaveURL(workspace + "/requests?project_id=" + secondProject);
@@ -179,6 +186,63 @@ test("mobile navigation reaches generation jobs and returns to scoped request hi
   await page.getByRole("option", { name: /Research organization/ }).click();
   await expect(page).toHaveURL("/dashboard/" + secondAccount + "/requests");
   await expect(page.getByRole("combobox", { name: "Project", exact: true })).toContainText("Default");
+});
+
+test("the desktop rail remembers its width and keeps scoped destinations accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockWorkspace(page);
+  await page.goto(workspace + "/requests?project_id=" + secondProject);
+  const navigation = page.getByRole("navigation", { name: "Workspace navigation" });
+  const width = async () => (await navigation.boundingBox())?.width ?? 0;
+  const collapse = page.getByRole("button", { name: "Collapse workspace navigation" });
+  await expect(collapse).toBeVisible();
+  const expandedWidth = await width();
+  await collapse.press("Enter");
+  expect(await width()).toBeLessThan(expandedWidth);
+  await expect(navigation.getByRole("link", { name: "Requests" })).toHaveAttribute("aria-current", "page");
+  await navigation.getByRole("link", { name: "Projects", exact: true }).press("Enter");
+  await expect(page).toHaveURL(workspace + "/projects?project_id=" + secondProject);
+  await page.reload();
+  const expand = page.getByRole("button", { name: "Expand workspace navigation" });
+  await expect(expand).toBeVisible();
+  await expand.press("Enter");
+  expect(await width()).toBe(expandedWidth);
+});
+
+test("the compact billing workspace keeps checkout and charge receipt links scoped", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await mockWorkspace(page);
+  await page.route("**/v1/commerce", route => route.fulfill({ json: { managed_credits: true, checkout: true } }));
+  const requestId = `req_${"3".repeat(26)}`;
+  await page.route("**/v1/consumer-credits?*", route => {
+    expect(new URL(route.request().url()).searchParams.get("account_id")).toBe(account);
+    return route.fulfill({ json: {
+      available_usd_nanos: "12000000000", reserved_usd_nanos: "3000000000", admissions_paused: false,
+      recent_charges: [{ request_id: requestId, project_id: secondProject, amount_usd_nanos: "2500000000", posted_at: "2026-12-01T00:00:00Z" }],
+    } });
+  });
+  let purchased = false;
+  await page.route("**/v1/billing/topups?*", route => {
+    const request = route.request();
+    expect(new URL(request.url()).searchParams.get("account_id")).toBe(account);
+    const processor = { id: "fixture", label: "Test checkout", methods: ["Card"] };
+    const topup = { id: "topup_fixture", amount_cents: 500, processor: processor.id, status: "credited", created_at: "2026-12-01T00:00:00Z" };
+    if (request.method() === "POST") {
+      expect(request.postDataJSON()).toEqual({ amount_cents: 500, processor: processor.id });
+      expect(request.headers()["idempotency-key"]).toBeTruthy();
+      purchased = true;
+      return route.fulfill({ status: 201, json: topup });
+    }
+    return route.fulfill({ json: { amounts_cents: [500], processors: [processor], topups: purchased ? [topup] : [] } });
+  });
+  await page.goto(`${workspace}/billing?project_id=${project}`);
+  await expect(page.getByText("$12.00", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "$5.00", exact: true }).click();
+  await expect(page.getByText("$5.00 · Credited")).toBeVisible();
+  await expect(page.getByRole("link", { name: `View request ${requestId}` })).toHaveAttribute(
+    "href", `${workspace}/requests?project_id=${secondProject}&request_id=${requestId}`,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test("trace subscriptions recover a pending creation and display automatic deliveries", async ({ page }) => {

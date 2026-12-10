@@ -288,6 +288,7 @@ test("safety review filters exact evidence and opens the selected key actions", 
   await expect(automation).toContainText("Successful management operation");
   await safety.getByRole("button", { name: "Older activity observed" }).click();
   await expect(automation).toHaveCount(0);
+  await page.getByRole("button", { name: "Review windows", exact: true }).click();
   const windows = page.getByRole("form", { name: "Credential review windows" });
   await windows.getByRole("spinbutton", { name: "Inactivity window (days)" }).fill("60");
   await windows.getByRole("spinbutton", { name: "Expiry window (days)" }).fill("21");

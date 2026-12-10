@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, Braces, ChevronDown, Download, ListChecks, Play, Plus, Save, Sparkles, Upload, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowLeft, Braces, ChevronDown, ChevronRight, Download, ListChecks, Play, Plus, Save, Sparkles, Upload, Workflow as WorkflowIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { errorMessage, type ProjectScope } from "@/lib/gateway";
@@ -17,7 +17,8 @@ import { Runs, TestDialog } from "./Runs";
 import type { Capabilities, DraftInvocationInput, Graph, Workflow, WorkflowSummary } from "./types";
 import { useWorkflowTest } from "./useWorkflowTest";
 import "./workflows.css";
-import { Button, Menu, MenuItem } from "@/components/ui";
+import { Badge, Button, Menu, MenuItem, skeleton } from "@/components/ui";
+import { cn } from "@/lib/cn";
 
 const tabs = [["build", "Build", WorkflowIcon], ["runs", "Runs", ListChecks], ["endpoint", "Endpoint", Braces]] as const;
 type View = typeof tabs[number][0];
@@ -286,7 +287,7 @@ function Library({ scope, actor, admin }: { scope: ProjectScope; actor: string; 
       }} />;
   }
 
-  return <div className="mx-auto max-w-7xl space-y-5">
+  return <div className="mx-auto max-w-7xl space-y-4">
     <WorkspaceHeader title="Workflows" description="Connect models and tools, then publish a private endpoint."
       actions={capabilities && <>
         <Button type="button" disabled={busy} onClick={async () => {
@@ -301,19 +302,35 @@ function Library({ scope, actor, admin }: { scope: ProjectScope; actor: string; 
         </Menu>
       </>} />
     <div className="wf-studio">
-      <section className="wf-library-list" aria-label="Saved workflows">
-        {disabled && <p role="status" className="wf-muted">Workflows is unavailable on this gateway.</p>}
-        {!workflows && !disabled && !error && <p role="status" className="wf-muted">Loading workflows…</p>}
-        {workflowId && !selection && <p role="status" className="wf-muted">Opening workflow…</p>}
-        {selection?.error && <p role="alert" className="wf-error">{selection.error}</p>}
-        {error && <p role="alert" className="wf-error">{error}</p>}
-        {workflows?.length === 0 && <p className="wf-muted">No workflows in this project yet.</p>}
-        {workflows?.map((item) => <button type="button" className="wf-workflow-row" key={item.id} disabled={busy} onClick={() => open(item.id)}>
-          <span className="wf-node-icon"><WorkflowIcon size={17} /></span><strong>{item.title}</strong>
-          <span className={`wf-status ${item.active_version && !item.paused ? "wf-status-succeeded" : ""}`}>
-            {item.active_version ? item.paused ? "Paused" : `Version ${item.active_version} live` : "Draft"}
-          </span>
-        </button>)}
+      <section aria-labelledby="workflow-list-title">
+        <div className="space-y-2 border-b border-border p-card">
+          <h2 id="workflow-list-title">Saved workflows</h2>
+          {disabled && <p role="status" className="text-sm text-muted">Workflows is unavailable on this gateway.</p>}
+          {!workflows && !disabled && !error && <p role="status" className="sr-only">Loading workflows…</p>}
+          {workflowId && !selection && <p role="status" className="text-sm text-muted">Opening workflow…</p>}
+          {selection?.error && <p role="alert" className="wf-error">{selection.error}</p>}
+          {error && <p role="alert" className="wf-error">{error}</p>}
+          {workflows?.length === 0 && <p className="text-sm text-muted">No workflows in this project yet.</p>}
+        </div>
+        {!workflows && !disabled && !error && <div className="space-y-3 p-card" aria-hidden>
+          <div className={cn(skeleton, "h-8 w-full")} />
+          <div className={cn(skeleton, "h-8 w-full")} />
+        </div>}
+        {workflows && workflows.length > 0 && <ul className="divide-y divide-border">
+          {workflows.map((item) => (
+            <li key={item.id}>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => open(item.id)}
+                className="min-h-12 w-full justify-start gap-2 whitespace-normal px-card text-left font-sans text-sm font-semibold tracking-normal text-fg normal-case sm:gap-3">
+                <span className="grid size-7 shrink-0 place-items-center bg-brand/10 text-brand"><WorkflowIcon className="size-4" aria-hidden /></span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{item.title}</span>
+                <Badge tone={item.active_version ? item.paused ? "amber" : "green" : "muted"}>
+                  {item.active_version ? item.paused ? "Paused" : `Version ${item.active_version} live` : "Draft"}
+                </Badge>
+                <ChevronRight className="size-3.5 text-muted" aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>}
       </section>
       {intent && <IntentDialog scope={scope} onCreate={create} onClose={() => setIntent(false)} />}
       {importing && <Dialog title="Import workflow definition" onClose={() => setImporting(false)}>

@@ -117,7 +117,8 @@ test("evaluation reviews and retries one capped batch, then grades retained resu
   expect(report).not.toContain(cases[1].prompt);
   expect(await page.evaluate(() => [location.search, ...Object.values(sessionStorage), ...Object.values(localStorage)].join(" "))).not.toContain("gold-answer");
   await page.getByRole("button", { name: "Single run" }).click();
-  await page.getByRole("button", { name: "Evaluations" }).click();
+  await page.getByRole("button", { name: "Compare & evaluate", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Evaluations" }).click();
   await expect(matrix.getByText("2 / 2 graded")).toBeVisible();
   expect(resultReads).toBe(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

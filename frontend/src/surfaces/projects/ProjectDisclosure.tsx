@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, Info } from "lucide-react";
+import { ArrowUpRight, Info } from "lucide-react";
+import { Disclosure } from "@/components/ui";
+import { cn } from "@/lib/cn";
 
 export const routingDocsPath = "/docs#project-routing-policy";
 
@@ -11,25 +13,21 @@ export function ProjectDisclosure({ title, description, help, defer, unmountOnCl
   unmountOnClose?: boolean;
   children: ReactNode;
 }) {
+  const descriptionId = useId();
   const [visited, setVisited] = useState(false);
   return (
-    <div className="relative rounded-xl border border-border">
-      <details className="group/disclosure" onToggle={(event) => {
-        const open = event.currentTarget.open;
+    <div className="relative border border-border">
+      <Disclosure aria-label={title} aria-describedby={description ? descriptionId : undefined} onOpenChange={(open) => {
         if (unmountOnClose) setVisited(open);
         else if (defer && open) setVisited(true);
-      }}>
-        <summary className={`flex cursor-pointer list-none items-center gap-3 rounded-xl py-3 pl-3.5 text-sm hover:bg-surface2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand sm:pl-4 [&::-webkit-details-marker]:hidden ${help ? "pr-12 sm:pr-14" : "pr-3.5 sm:pr-4"}`}>
-          <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted transition-transform group-open/disclosure:rotate-0 motion-reduce:transition-none" aria-hidden />
-          <span className="min-w-0">
-            <span className="block font-semibold">{title}</span>
-            {description && <span className="mt-0.5 block text-xs leading-relaxed text-muted">{description}</span>}
-          </span>
-        </summary>
-        <div className="space-y-4 border-t border-border p-3.5 sm:p-4">
-          {((!defer && !unmountOnClose) || visited) && children}
-        </div>
-      </details>
+      }} triggerClassName={cn("w-full justify-between py-2.5 pl-3 text-fg", help ? "pr-12" : "pr-3")}
+        panelClassName="space-y-4 border-t border-border p-3 sm:p-4"
+        label={<span className="min-w-0">
+          <span className="block">{title}</span>
+          {description && <span id={descriptionId} className="mt-0.5 block text-xs font-normal text-muted">{description}</span>}
+        </span>}>
+        {((!defer && !unmountOnClose) || visited) && children}
+      </Disclosure>
       {help && <div className="absolute right-2 top-2 sm:right-3">{help}</div>}
     </div>
   );

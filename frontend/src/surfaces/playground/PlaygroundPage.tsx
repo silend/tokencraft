@@ -35,6 +35,7 @@ import { PlaygroundRetrieval } from "./PlaygroundRetrieval";
 import { PlaygroundResponses } from "./PlaygroundResponses";
 import { PlaygroundToolChecks } from "./PlaygroundToolChecks";
 import { PlaygroundOutput } from "./PlaygroundOutput";
+import { PlaygroundModeNav, type PlaygroundMode } from "./PlaygroundModeNav";
 import { RequestBuilder } from "./RequestBuilder";
 import { clearRetainedHandoff, confirmRetainedDraft, matchingImageOutput, takeRetainedDraft, type RetainedDraft } from "./retainedDraft";
 
@@ -391,7 +392,7 @@ function PlaygroundWorkspace({ scope, actor, requestedModel, boundClient, canSub
   const history = withProject(`/dashboard/${scope.account_id}/requests`, scope.project_id);
   const details = requestId ? `${history}&request_id=${encodeURIComponent(requestId)}` : history;
 
-  function openMode(mode: "single" | "compare" | "builder" | "decisions" | "retrieval" | "extraction" | "evaluation" | "tool-checks" | "audio" | "responses" | "image-compare") {
+  function openMode(mode: PlaygroundMode) {
     if (mode === "compare") setComparisonOpened(true);
     if (mode === "builder") setBuilderOpened(true);
     if (mode === "decisions") setDecisionsOpened(true);
@@ -476,20 +477,8 @@ function PlaygroundWorkspace({ scope, actor, requestedModel, boundClient, canSub
 
   return (
     <div className="space-y-4">
-    {canSubmit && !draft && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Playground mode">
-      <Button type="button" size="sm" variant={alternativeMode ? "ghost" : "secondary"} aria-pressed={!alternativeMode} onClick={() => openMode("single")}>Single run</Button>
-      {canCompare && <Button type="button" size="sm" variant={audio ? "secondary" : "ghost"} aria-pressed={audio} onClick={() => openMode("audio")}>Audio</Button>}
-      {canCompare && <Button type="button" size="sm" variant={comparingImages ? "secondary" : "ghost"} aria-pressed={comparingImages}
-        onClick={() => openMode("image-compare")}>Image comparison</Button>}
-      {canCompare && <Button type="button" size="sm" variant={responses ? "secondary" : "ghost"} aria-pressed={responses} onClick={() => openMode("responses")}>Background Responses</Button>}
-      {canCompare && <Button type="button" size="sm" variant={comparing ? "secondary" : "ghost"} aria-pressed={comparing} onClick={() => openMode("compare")}>Compare models</Button>}
-      {canCompare && <Button type="button" size="sm" variant={evaluating ? "secondary" : "ghost"} aria-pressed={evaluating} onClick={() => openMode("evaluation")}>Evaluations</Button>}
-      {canCompare && <Button type="button" size="sm" variant={checkingTools ? "secondary" : "ghost"} aria-pressed={checkingTools} onClick={() => openMode("tool-checks")}>Tool checks</Button>}
-      <Button type="button" size="sm" variant={building ? "secondary" : "ghost"} aria-pressed={building} onClick={() => openMode("builder")}>Request Builder</Button>
-      <Button type="button" size="sm" variant={deciding ? "secondary" : "ghost"} aria-pressed={deciding} onClick={() => openMode("decisions")}>Decisions</Button>
-      <Button type="button" size="sm" variant={retrieving ? "secondary" : "ghost"} aria-pressed={retrieving} onClick={() => openMode("retrieval")}>Retrieval</Button>
-      <Button type="button" size="sm" variant={extracting ? "secondary" : "ghost"} aria-pressed={extracting} onClick={() => openMode("extraction")}>Extraction</Button>
-    </div>}
+    {canSubmit && !draft && <PlaygroundModeNav current={alternativeMode ? params.get("playground_mode") ?? "single" : "single"}
+      hasPreset={Boolean(chatPreset)} onChange={openMode} />}
     {!draft && canCompare && (comparisonOpened || comparing) && <div hidden={!comparing}>
       <PlaygroundComparison actor={actor} scope={scope} active={comparing} batchId={comparisonId} onBatch={openComparison} catalogModels={catalog?.models ?? []}
         models={textModels} preferred={requestedModel} preferredModels={comparisonModels} loading={!catalog} catalogError={catalogError}

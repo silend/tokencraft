@@ -73,7 +73,7 @@ test("Videos polls a scoped job and verifies playback and download on mobile", a
   });
 
   await page.goto(path);
-  await expect(page.getByRole("link", { name: "Videos", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "More views: Videos", exact: true })).toHaveAttribute("aria-current", "true");
   const row = page.getByRole("list", { name: "Video jobs" }).getByRole("listitem").first();
   await expect(row).toContainText("Image to video");
   await expect(row).toContainText("Queued");
@@ -129,6 +129,6 @@ test("Videos keeps the exact client binding and billing viewers never request vi
   await page.route("**/v1/videos?*", (route) => { reads++; return route.fulfill({ json: { videos: [], next_after: null } }); });
   await page.goto(path);
   await expect(page.getByText("Your billing viewer role can read project usage.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Videos", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Jobs & exports: Videos", exact: true })).toHaveCount(0);
   expect(reads).toBe(0);
 });

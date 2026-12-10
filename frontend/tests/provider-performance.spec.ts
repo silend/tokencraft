@@ -98,7 +98,7 @@ test("compares client-scoped endpoints by clock, exposes evidence gaps, and re-q
   expect(reads).toHaveLength(0);
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Provider performance", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Usage", exact: true })).toHaveAttribute("href", usage);
+  await expect(page.getByRole("link", { name: "Usage report", exact: true })).toHaveAttribute("href", usage);
   const table = page.getByRole("region", { name: "Sortable provider endpoint comparison" });
   await expect(table.getByRole("rowheader")).toHaveCount(2);
   await expect(table.getByRole("rowheader").first()).toContainText("alpha-route");

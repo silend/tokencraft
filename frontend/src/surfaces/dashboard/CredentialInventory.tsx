@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Button, Card, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, Disclosure, Input, Select, buttonClass } from "@/components/ui";
 import { errorMessage, gatewayRequest } from "@/lib/gateway";
 import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/cn";
 import { useOrg } from "@/lib/org";
 import { dollarText } from "@/lib/routing-policy";
 import { useProject } from "@/surfaces/projects/ProjectScope";
 import { OrganizationKeyLifetime } from "./OrganizationKeyLifetime";
 import { OrganizationKeyNetworks } from "./OrganizationKeyNetworks";
 import { WorkspaceHeader } from "./WorkspacePage";
+import { CredentialNavigation } from "./CredentialNavigation";
 import { credentialAlertsAnchor } from "./usage/BudgetAlertHistory";
 
 type Kind = "account" | "project" | "management";
@@ -71,11 +73,14 @@ const activitySources: Record<Credential["activity_source"], string> = {
 export default function CredentialInventory() {
   const { user } = useAuth();
   const { current, loading, withScope } = useOrg();
+  const canReview = Boolean(user && current && (current.role === "owner" || current.role === "admin"));
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <WorkspaceHeader title="Credential inventory"
-        description="Review key expiry, observed activity, and exact-key budget coverage across this organization."
-        actions={<Link to={withScope("/keys")} className={linkClass}>Organization API keys</Link>} />
+        description="Review expiry, activity, and spending caps across the organization."
+        navigation={canReview && <CredentialNavigation view="inventory" />}
+        actions={canReview ? <a href="#key-policies" className={buttonClass({ variant: "outline", size: "sm" })}>Key policies</a>
+          : <Link to={withScope("/keys")} className={linkClass}>Organization API keys</Link>} />
       {loading ? <p role="status" className="text-sm text-muted">Loading organization…</p>
         : user && current && (current.role === "owner" || current.role === "admin")
           ? <Inventory key={`${user.id}/${current.account_id}`} account={current.account_id} />
@@ -134,11 +139,6 @@ function Inventory({ account }: { account: string }) {
 
   return (
     <div className="space-y-4">
-      <OrganizationKeyLifetime account={account} onSaved={() => {
-        setCursors([null]);
-        setRefresh((value) => value + 1);
-      }} />
-      <OrganizationKeyNetworks account={account} />
       <Card className="space-y-3 p-4">
         <h2 className="font-display font-semibold">Review active credential safety</h2>
         <div role="group" aria-label="Credential safety review" className="flex flex-wrap gap-2">
@@ -146,15 +146,17 @@ function Inventory({ account }: { account: string }) {
             variant={filters.review === value ? "secondary" : "outline"} aria-pressed={filters.review === value}
             onClick={() => review(value)}>{label}</Button>)}
         </div>
-        <form aria-label="Credential review windows" className="flex flex-wrap items-end gap-2" onSubmit={applyWindows}>
-          <label className={`${fieldClass} w-35`}>Inactivity window (days)
-            <Input type="number" required min={1} max={365} value={inactivityDraft} onChange={event => setInactivityDraft(event.target.value)} />
-          </label>
-          <label className={`${fieldClass} w-35`}>Expiry window (days)
-            <Input type="number" required min={1} max={365} value={expiryDraft} onChange={event => setExpiryDraft(event.target.value)} />
-          </label>
-          <Button type="submit" variant="outline" size="sm">Apply review windows</Button>
-        </form>
+        <Disclosure label="Review windows" triggerClassName="px-2">
+          <form aria-label="Credential review windows" className="flex flex-wrap items-end gap-2 py-2" onSubmit={applyWindows}>
+            <label className={cn(fieldClass, "w-35")}>Inactivity window (days)
+              <Input type="number" required min={1} max={365} value={inactivityDraft} onChange={event => setInactivityDraft(event.target.value)} />
+            </label>
+            <label className={cn(fieldClass, "w-35")}>Expiry window (days)
+              <Input type="number" required min={1} max={365} value={expiryDraft} onChange={event => setExpiryDraft(event.target.value)} />
+            </label>
+            <Button type="submit" variant="outline" size="sm">Apply review windows</Button>
+          </form>
+        </Disclosure>
         <p className="text-xs text-muted">An older observation can still belong to an active integration. Verify dependencies before changing a credential.</p>
         {current?.page?.as_of && current.page.inactive_before && current.page.expiry_review_through &&
           <p className="text-xs text-muted">
@@ -222,6 +224,14 @@ function Inventory({ account }: { account: string }) {
         Project activity comes from retained admissions. Organization and management keys use best-effort stamps.
         Organization, project, principal, and client limits can apply alongside an exact-key cap.
       </p>
+      <section id="key-policies" tabIndex={-1} aria-labelledby="key-policies-title" className="space-y-3 scroll-mt-16">
+        <h2 id="key-policies-title" className="text-lg font-semibold">Key policies</h2>
+        <OrganizationKeyLifetime account={account} onSaved={() => {
+          setCursors([null]);
+          setRefresh((value) => value + 1);
+        }} />
+        <OrganizationKeyNetworks account={account} />
+      </section>
     </div>
   );
 }

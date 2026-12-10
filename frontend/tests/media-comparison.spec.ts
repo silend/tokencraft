@@ -171,7 +171,7 @@ test("Media comparison is unavailable to billing viewers", async ({ page }) => {
   await page.route("**/v1/requests?*", (route) => { historyReads++; return route.fulfill({ json: { requests: [], next_after: null } }); });
   await page.goto(path);
   await expect(page.getByText("Your billing viewer role can read usage for this project.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Media comparison" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Comparisons/ })).toHaveCount(0);
   expect(historyReads).toBe(0);
 });
 

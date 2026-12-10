@@ -49,7 +49,7 @@ test("Upstream Requests shows recorded provider evidence and paginates the exact
       : { requests: [fixture], next_after: first } });
   });
   await page.goto(path);
-  await expect(page.getByRole("link", { name: "Upstream Requests", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "More views: Upstream Requests", exact: true })).toHaveAttribute("aria-current", "true");
   await page.getByText(first, { exact: true }).click();
   await expect(page.getByText("Offer fallback after pre-acceptance rejection")).toBeVisible();
   await expect(page.getByText("Compute transport · Connection failed")).toBeVisible();
@@ -95,6 +95,6 @@ test("Billing viewers do not load upstream evidence", async ({ page }) => {
   });
   await page.goto(path);
   await expect(page.getByText("Your billing viewer role can read project usage.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Upstream Requests", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Diagnostics/ })).toHaveCount(0);
   expect(reads).toBe(0);
 });
